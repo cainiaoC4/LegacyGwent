@@ -14,12 +14,16 @@ public class LoginClick : MonoBehaviour
     public InputField Password;
     public Text LogMessage;
     public Toggle RecordStatus;
+    // 可在场景里手动绑定一个输入框；不绑定时运行时会复制 Username 的输入框生成
+    public InputField ServerHost;
 
     private GwentClientService _client;
     private LocalizationService _translator;
 
     private void Start()
     {
+        SetupServerHostField();
+
         void IsOnPreservation(bool isOn)
         {
             if (isOn)
@@ -53,6 +57,44 @@ public class LoginClick : MonoBehaviour
         _client = DependencyResolver.Container.Resolve<GwentClientService>();
         _translator = DependencyResolver.Container.Resolve<LocalizationService>();
     }
+
+    /// <summary>登录页可改服务器地址，写回 server.ini；HubConnection 已在启动时建立，重启后生效。</summary>
+    private void SetupServerHostField()
+    {
+        if (ServerHost == null)
+        {
+            if (Username == null) return;
+            var copy = Instantiate(Username.gameObject, Username.transform.parent);
+            copy.name = "ServerHostInput";
+            var copyRect = copy.GetComponent<RectTransform>();
+            var templateRect = Username.GetComponent<RectTransform>();
+            if (copyRect != null && templateRect != null)
+                copyRect.anchoredPosition = templateRect.anchoredPosition + new Vector2(0f, 70f);
+            ServerHost = copy.GetComponent<InputField>();
+        }
+        if (ServerHost == null) return;
+
+        ServerHost.contentType = InputField.ContentType.Standard;
+        ServerHost.text = ServerConfig.Endpoint;
+        var placeholder = ServerHost.placeholder as Text;
+        if (placeholder != null) placeholder.text = "Server (domain or IP:port)";
+
+        ServerHost.onEndEdit.AddListener(value =>
+        {
+            if (ServerConfig.Save(value))
+            {
+                if (LogMessage != null)
+                    LogMessage.text = "Server saved: " + value + " / restart the client to apply";
+                Debug.Log("[ServerConfig] ini: " + ServerConfig.IniPath);
+            }
+            else
+            {
+                ServerHost.text = ServerConfig.Endpoint;
+                if (LogMessage != null) LogMessage.text = "Invalid server address: " + value;
+            }
+        });
+    }
+
     public async void Login()
     {
         if (IsLogining)

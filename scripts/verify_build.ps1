@@ -68,6 +68,17 @@ function Find-Unity {
         $candidates += (Join-Path $d 'Unity\Hub\Editor\2019.4.1f1\Editor\Unity.exe')
         $candidates += (Join-Path $d 'Unity\2019.4.1f1\Editor\Unity.exe')
     }
+    # Shallow scan for a manually unzipped editor, e.g. F:\u3d2019\Unity\Editor\Unity.exe
+    foreach ($d in @('C:', 'D:', 'E:', 'F:')) {
+        $root = $d + '\'
+        if (-not (Test-Path $root)) { continue }
+        foreach ($dir in (Get-ChildItem -Path $root -Directory -ErrorAction SilentlyContinue)) {
+            if ($dir.Name -like 'u3d*' -or $dir.Name -like 'Unity*') {
+                $candidates += (Join-Path $dir.FullName 'Unity\Editor\Unity.exe')
+                $candidates += (Join-Path $dir.FullName 'Editor\Unity.exe')
+            }
+        }
+    }
     foreach ($c in $candidates) { if (Test-Path $c) { return $c } }
     return ''
 }
@@ -77,7 +88,9 @@ function LogErrors($log) {
     $hits = Select-String -Path $log -Pattern @(
         'error CS[0-9]+', 'Compilation failed', 'Scripts have compiler errors',
         'executeMethod.*not found', 'BuildFailedException', 'Build failed',
-        '\[VerifyBuild\].*FAILED', 'Exception:') -ErrorAction SilentlyContinue
+        '\[VerifyBuild\].*FAILED', 'Exception:',
+        'not been activated with a valid License', 'Failed to activate/update license',
+        'Missing or bad username or password', 'License is not active') -ErrorAction SilentlyContinue
     if ($hits) {
         return (($hits | Select-Object -First 2 | ForEach-Object { $_.Line.Trim() }) -join ' | ')
     }
@@ -132,17 +145,30 @@ if ([string]::IsNullOrWhiteSpace($UnityExe) -or -not (Test-Path $UnityExe)) {
     $envOk = $false
     $envDetail = 'Unity 2019.4.1f1 not found. Install it (with Android Build Support) or pass -UnityExe / set UNITY_EXE.'
 }
-elseif (-not $AllowOtherUnity -and $UnityExe -notmatch '2019\.4\.1f1') {
-    $envOk = $false
-    $envDetail = 'Refusing a non-2019.4.1f1 Unity: it would upgrade the project. Use -AllowOtherUnity to override.'
-}
 else {
-    $editorDir = Split-Path $UnityExe -Parent
-    $androidPlayer = Join-Path $editorDir 'Data\PlaybackEngines\AndroidPlayer'
-    $envDetail = $UnityExe
-    if (-not (Test-Path $androidPlayer)) {
-        $envDetail += ' | WARNING: AndroidPlayer module missing, Android build will likely fail'
+    $product = ''
+    try { $product = (Get-Item $UnityExe -ErrorAction Stop).VersionInfo.ProductVersion } catch { }
+    if (-not $AllowOtherUnity -and $product -notmatch '2019\.4\.1f1') {
+        $envOk = $false
+        $envDetail = 'Unity.exe ProductVersion="' + $product + '" (expected 2019.4.1f1). Use -AllowOtherUnity to override.'
     }
+    else {
+        $editorDir = Split-Path $UnityExe -Parent
+        $androidPlayer = Join-Path $editorDir 'Data\PlaybackEngines\AndroidPlayer'
+        $envDetail = $UnityExe + ' | version=' + $product
+        if (-not (Test-Path $androidPlayer)) {
+            $envDetail += ' | WARNING: AndroidPlayer module missing, Android build will likely fail'
+        }
+    }
+}
+# Unity batchmode needs an activated license. Entitlement-based activation may live
+# in the licensing service, so this is a hint, not a hard block.
+$licenseFiles = @('C:\ProgramData\Unity\Unity_lic.ulf',
+                  (Join-Path $env:LOCALAPPDATA 'Unity\Unity_lic.ulf'))
+$hasLicenseFile = $false
+foreach ($lf in $licenseFiles) { if (Test-Path $lf) { $hasLicenseFile = $true } }
+if (-not $hasLicenseFile) {
+    $envDetail += ' | WARNING: no Unity_lic.ulf found; batchmode may fail with "not been activated with a valid License"'
 }
 Step 'environment' $envOk $envDetail
 $script:results += $envOk
@@ -181,6 +207,9 @@ if (Test-Path $compileStatus) { $compileText = (Get-Content $compileStatus -Raw)
 $compileOk = ($compileText -like 'OK*') -and [string]::IsNullOrWhiteSpace($compileErr)
 if ($compileOk) { $compileDetail = $compileText }
 else { $compileDetail = 'status=' + $compileText + ' log=' + $compileErr + ' see ' + $compileLog }
+if ($compileErr -match 'License|username or password') {
+    $compileDetail += ' | HINT: activate a Unity Personal license (Unity Hub sign-in, or -createManualActivationFile -> https://license.unity3d.com/manual -> copy Unity_lic.ulf to C:\ProgramData\Unity)'
+}
 Step 'compile' $compileOk $compileDetail
 $script:results += $compileOk
 

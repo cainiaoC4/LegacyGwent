@@ -151,7 +151,7 @@ public static class ServerConfig
         // 没写端口时用 5005（而不是 http 的 80），服务端 Kestrel 默认监听 5005
         var port = uri.IsDefaultPort ? DefaultPort : uri.Port;
         var host = uri.Host;
-        if (uri.HostNameType == UriHostNameType.IPv6 && host.IndexOf('[', StringComparison.Ordinal) < 0)
+        if (uri.HostNameType == UriHostNameType.IPv6 && host.IndexOf('[') < 0)
             host = "[" + host + "]";
 
         info.Scheme = uri.Scheme;

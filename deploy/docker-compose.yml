@@ -1,0 +1,33 @@
+name: gwent
+# GitHub Release 分发的部署清单。程序本体是 GHCR 镜像，不在 Release 资产里。
+# CI 会把 image 行替换成锁定 tag 的版本后上传；仓库内这份默认跟 :stable 滚动标签。
+services:
+  db:
+    image: mongo:4.2.24-rc0-bionic
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.5", "--bind_ip_all"]
+    volumes:
+      - gwent-db:/data/db
+    restart: unless-stopped
+    mem_limit: 1g
+    logging:
+      driver: json-file
+      options: { max-size: "10m", max-file: "3" }
+
+  server:
+    image: ghcr.io/cainiaoc4/legacygwent:${GWENT_VERSION:-stable}
+    ports:
+      - "5005:5005"                 # 唯一对外端口，Program.cs:55 写死 5005
+    environment:
+      MONGO_CONNECTION_STRING: mongodb://db:27017/gwent-diy
+    depends_on:
+      - db
+    restart: unless-stopped
+    init: true
+    mem_limit: 2g
+    logging:
+      # ScheduledEventService.cs:85-88 空库时会刷屏，必须限额
+      driver: json-file
+      options: { max-size: "20m", max-file: "3" }
+
+volumes:
+  gwent-db:

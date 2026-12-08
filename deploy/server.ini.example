@@ -1,0 +1,10 @@
+; LegacyGwent 私服地址模板 —— 与客户端 server.ini 同格式（Assets/Code/ServerConfig.cs:81-92）
+; 客户端首次启动会在 Application.persistentDataPath 自动生成 server.ini，
+; 也可以直接在登录页「Server (domain or IP:port)」输入框里填，重启客户端生效。
+; 把 Host 改成 Debian 的域名或公网 IP；端口固定 5005。
+[Server]
+Host=gwent.example.com
+Port=5005
+Scheme=http
+; 也支持整行写完整 URL（与 Host/Port/Scheme 二选一，Url 优先）：
+; Url=http://gwent.example.com:5005

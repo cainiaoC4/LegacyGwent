@@ -9,10 +9,8 @@ jobs:
       - name: Request manual activation file
         run: |
           docker run --rm -v "$GITHUB_WORKSPACE:/github/workspace" -w /github/workspace \
-            gableroux/unity3d:2019.2.11f1 \
-            xvfb-run --auto-servernum --server-args='-screen 0 640x480x24' \
-              /opt/Unity/Editor/Unity -batchmode -nographics -logFile /dev/stdout -quit -createManualActivationFile
-          ls -l *.alf
+            unityci/editor:ubuntu-2019.4.41f2-base-3 \
+            /bin/bash -lc 'unity-editor -batchmode -nographics -logFile /dev/stdout -quit -createManualActivationFile; ls -l *.alf'
       - uses: actions/upload-artifact@v4
         with:
           name: activation-file

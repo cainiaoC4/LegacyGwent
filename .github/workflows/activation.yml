@@ -3,16 +3,18 @@ on:
   workflow_dispatch: {}
 jobs:
   activation:
-    name: Request manual activation file 🔑
+    name: Request manual activation file
     runs-on: ubuntu-22.04
     steps:
-      # Request manual activation file
       - name: Request manual activation file
-        id: getManualLicenseFile
-        uses: game-ci/unity-request-activation-file@v2
-      # Upload artifact (Unity_v20XX.X.XXXX.alf)
-      - name: Expose as artifact
-        uses: actions/upload-artifact@v2
+        run: |
+          docker run --rm -v "$GITHUB_WORKSPACE:/github/workspace" -w /github/workspace \
+            gableroux/unity3d:2019.2.11f1 \
+            xvfb-run --auto-servernum --server-args='-screen 0 640x480x24' \
+              /opt/Unity/Editor/Unity -batchmode -nographics -logFile /dev/stdout -quit -createManualActivationFile
+          ls -l *.alf
+      - uses: actions/upload-artifact@v4
         with:
-          name: ${{ steps.getManualLicenseFile.outputs.filePath }}
-          path: ${{ steps.getManualLicenseFile.outputs.filePath }}
+          name: activation-file
+          path: '*.alf'
+          if-no-files-found: error

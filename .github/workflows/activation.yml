@@ -3,16 +3,30 @@ on:
   workflow_dispatch: {}
 jobs:
   activation:
-    name: Request manual activation file
+    name: Online activate and export CI license
     runs-on: ubuntu-22.04
     steps:
-      - name: Request manual activation file
+      - name: Online activate Unity and export license file
+        env:
+          UNITY_SERIAL: ${{ secrets.UNITY_SERIAL }}
+          UNITY_EMAIL: ${{ secrets.UNITY_EMAIL }}
+          UNITY_PASSWORD: ${{ secrets.UNITY_PASSWORD }}
         run: |
-          docker run --rm -v "$GITHUB_WORKSPACE:/github/workspace" -w /github/workspace \
+          mkdir -p "$GITHUB_WORKSPACE/out"
+          docker run --rm -v "$GITHUB_WORKSPACE/out:/out" \
+            -e UNITY_SERIAL -e UNITY_EMAIL -e UNITY_PASSWORD \
             unityci/editor:ubuntu-2019.4.41f2-base-3 \
-            /bin/bash -lc 'unity-editor -batchmode -nographics -logFile /dev/stdout -quit -createManualActivationFile; ls -l *.alf'
+            /bin/bash -lc '
+              unity-editor -logFile /dev/stdout -quit \
+                -serial "$UNITY_SERIAL" -username "$UNITY_EMAIL" -password "$UNITY_PASSWORD" || true
+              echo "--- license files ---"
+              find / -xdev -iname "*.ulf" 2>/dev/null | head -20
+              f=$(find / -xdev -iname "Unity_lic.ulf" 2>/dev/null | head -1)
+              if [ -z "$f" ]; then echo "no Unity_lic.ulf produced"; exit 1; fi
+              cp "$f" /out/Unity_lic.ulf
+            '
       - uses: actions/upload-artifact@v4
         with:
-          name: activation-file
-          path: '*.alf'
+          name: ci-license
+          path: out/Unity_lic.ulf
           if-no-files-found: error

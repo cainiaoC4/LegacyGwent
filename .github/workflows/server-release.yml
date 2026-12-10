@@ -1,0 +1,64 @@
+name: server-image-release
+
+# 用 kv-* 前缀，避开官方 tagged-release 的 "v*" 触发条件（release.yml:3-6）。
+on:
+  push:
+    tags:
+      - "kv-*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Release tag (kv-*), must match an existing tag"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  packages: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Derive image tags
+        id: meta
+        run: |
+          tag="${{ github.event_name == 'workflow_dispatch' && inputs.release_tag || github.ref_name }}"
+          repo="$(printf '%s' "$GITHUB_REPOSITORY" | tr '[:upper:]' '[:lower:]')"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "image=ghcr.io/${repo}:${tag}" >> "$GITHUB_OUTPUT"
+          echo "stable=ghcr.io/${repo}:stable" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # 发布线 Dockerfile：sdk:10.0 build -> runtime-deps:10.0，self-contained linux-x64
+      - name: Build and push server image
+        uses: docker/build-push-action@v6
+        with:
+          context: src/Cynthia.Card
+          file: src/Cynthia.Card/Dockerfile
+          push: true
+          tags: |
+            ${{ steps.meta.outputs.image }}
+            ${{ steps.meta.outputs.stable }}
+
+      - name: Build deployment manifests
+        run: |
+          mkdir -p dist
+          sed "s|image: ghcr.io/.*|image: ${{ steps.meta.outputs.image }}|" \
+            deploy/docker-compose.yml > dist/docker-compose.yml
+          (cd dist && sha256sum docker-compose.yml > SHA256SUMS)
+
+      - name: Upload deployment manifests to Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          files: |
+            dist/docker-compose.yml
+            dist/SHA256SUMS

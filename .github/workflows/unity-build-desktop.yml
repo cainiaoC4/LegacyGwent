@@ -39,9 +39,6 @@ jobs:
       fail-fast: false
       matrix:
         clientVariant: [standard]
-        include:
-          - targetPlatform: StandaloneWindows64
-            clientVariant: premium
         targetPlatform:
           - StandaloneWindows64 # Build a Windows 64-bit standalone.
           - StandaloneOSX # Build a macOS standalone (Intel 64-bit).

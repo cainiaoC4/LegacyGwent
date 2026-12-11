@@ -44,15 +44,24 @@ curl -fsSL --connect-timeout 30 --max-time 120 --retry 5 --retry-all-errors --re
 
 ## 客户端连私服
 
-发布线客户端不需要 `server.ini`，启动时读环境变量：
+地址写在 `Assets/StreamingAssets/server.ini`，**随包发布**，玩家零配置：解压即连，不用填地址、不用设环境变量。
+发布方在出包前（或换服时）编辑这个文件即可，格式见 `deploy/server.ini.example`：
 
-```cmd
-set GWENT_SERVER_URL=http://192.168.50.213:5005
-DiyGwent.exe
+```ini
+[Server]
+Host=photos.sangxinc.top
+Port=443
+Scheme=https
 ```
 
-`Bootstrapper.cs` 的优先级是 `GWENT_SERVER_URL` → `Resources/Load<TextAsset>("ServerEndpoint")` → `DefaultServerUrl = "http://106.15.38.165:5010"`。
-`ServerEndpoint.txt` 是打包时的 TextAsset，改磁盘上的文件不影响已出包的客户端。
+`Bootstrapper.cs:17` 调 `ServerConfig.Load()`，`:21` 用 `ServerConfig.Url`（已含 `/hub/gwent`）。
+`ServerConfig.cs` 只读 `Application.streamingAssetsPath/server.ini`：桌面端是 `*_Data/StreamingAssets/server.ini`，
+Android 在 APK 内，走 `UnityWebRequest`。`Host` 支持域名或 IP，`Scheme=https` 时默认端口 443、`http` 时 5005，
+也可用整行 `Url=https://photos.sangxinc.top`。
+
+**换服成本**：改 ini → 重新压缩分发，不用重跑 Unity 构建。桌面端直接替换包内的
+`*_Data/StreamingAssets/server.ini`；Android 的 ini 在 APK 内，需要一并重新出包。
+`GWENT_SERVER_URL` 仅保留给开发/回归测试覆盖，玩家不需要设置。
 
 ## 发布
 

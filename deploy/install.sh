@@ -38,5 +38,5 @@ done
 [ "$ok" = true ] || { echo "启动失败，看 docker compose logs --tail=200 server"; exit 2; }
 
 docker compose ps
-echo "OK: 服务端在 5005；客户端用 GWENT_SERVER_URL=http://<域名或IP>:5005"
+echo "OK: 服务端在 5005；客户端地址随包写在 Assets/StreamingAssets/server.ini，玩家零配置"
 echo "防火墙/安全组只放行 TCP 5005。升级：bash install.sh <新tag>，回滚：bash install.sh <旧tag>"

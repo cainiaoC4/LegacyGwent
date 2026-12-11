@@ -10,25 +10,18 @@ using UnityEngine;
 
 public class Bootstrapper : MonoBehaviour
 {
-    private const string DefaultServerUrl = "http://106.15.38.165:5010";
-
     public void Awake()
     {
         if (DependencyResolver.Container != null)
             return;
-        var serverUrl = Environment.GetEnvironmentVariable("GWENT_SERVER_URL");
-        if (string.IsNullOrWhiteSpace(serverUrl))
-        {
-            var configuredEndpoint = Resources.Load<TextAsset>("ServerEndpoint");
-            serverUrl = configuredEndpoint == null ? DefaultServerUrl : configuredEndpoint.text;
-        }
-        if (string.IsNullOrWhiteSpace(serverUrl))
-            serverUrl = DefaultServerUrl;
-        serverUrl = serverUrl.Trim().TrimEnd('/');
+        // 地址来自随包发布的 Assets/StreamingAssets/server.ini（ServerConfig.Url 已含 /hub/gwent）。
+        // 玩家零配置；换服只需替换包里的 server.ini，不用重跑 Unity 构建。
+        ServerConfig.Load();
+        var serverUrl = ServerConfig.Url;
         var builder = new ContainerBuilder();
         builder.Register(x => DependencyResolver.Container).SingleInstance();
         builder.Register(
-            x => new HubConnectionBuilder().WithUrl($"{serverUrl}/hub/gwent", HttpTransportType.WebSockets, options => { options.SkipNegotiation = true; })
+            x => new HubConnectionBuilder().WithUrl(serverUrl, HttpTransportType.WebSockets, options => { options.SkipNegotiation = true; })
                     .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new BoolConverter()))
                     .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new NullableBoolConverter()))
                     .AddJsonProtocol(options => options.PayloadSerializerOptions.Converters.Add(new IntArrayConverter()))

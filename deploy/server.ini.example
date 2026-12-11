@@ -1,0 +1,8 @@
+; LegacyGwent 私服地址 —— 复制为 Assets/StreamingAssets/server.ini 后随包发布。
+; 玩家无需填写；发布方在出包前或换服时改这里。
+; Host 支持域名或 IP；Scheme=http 默认端口 5005，https 默认 443。
+; 也可以只写一行 Url=https://photos.sangxinc.top（Url 优先于 Host/Port/Scheme）。
+[Server]
+Host=photos.sangxinc.top
+Port=443
+Scheme=https
